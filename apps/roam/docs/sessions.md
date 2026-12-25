@@ -620,12 +620,15 @@ folder (`follow-folder.ts`). A press opens the command menu (the commands plugin
 the location page, the one Change location… and Change default location… answer: the machine a chip in the menu's
 field (`useCommandMenuChip`; Backspace in the empty field takes it away and the page lists the machines), its home,
 Recent, Browse… and the other machines below an empty query; words search the machine's folders below the base
-folder (`Files.search` with `only: "folders"`), a path typed (`~/code/`, a full one, a relative one read in the base)
-lists that folder's subfolders (`Files.complete`) under "Use <path>" (a path the machine says isn't there,
-`Files.nearestFolder`, asked only for a person with Use on it: after them "Create <path>", its hint how many folders
-it makes past one, its pick making them, `Files.makeFolder`), and Tab on a folder (`onContinue`) types its path to go
-into it, as Browse… does for the current folder. While the next search or listing of the same folder runs, the last
-answer stays visible but disabled, including its Use or Create. Only the new answer can be picked or continued.
+folder (`Files.search` with `only: "folders"`). Browse… lists the current folder's subfolders (`Files.complete`), as
+does a path like `~/code/`, a full path or a relative path read in the base. Press a subfolder to open it. The first
+row, "Use <path>", picks the folder being browsed. Below it, "Parent folder" shows the path one level up and opens
+it without closing the menu. It works above Home and from a missing or unreadable folder, up to the filesystem root.
+A partial name like `~/co` hides "Parent folder". Pressing a match picks it immediately. Tab (`onContinue`) opens its
+subfolders, as it does for recent folders and search results. For a person with Use on the machine,
+`Files.nearestFolder` checks if the path exists. A missing path gets "Create <path>" after the matches, with a count
+if more than one folder will be made (`Files.makeFolder`). While the next search or listing of the same folder runs,
+all rows from the last answer stay visible but disabled. Only the new answer can be picked or continued.
 The base is the folder the location works in on the
 machine shown (a worktree, a folder picked at Global), or the preset's folder where it lies below that or is a scratch
 folder (below the machine's scratch root, `Files`' `home` read's `scratch`); a second chip after the machine's

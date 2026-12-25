@@ -57,6 +57,7 @@ export const catalog = {
 		current: "Actual",
 		noMachine: "No hay en línea ningún equipo en el que puedas trabajar aquí.",
 		browse: "Explorar…",
+		parentFolder: "Carpeta superior",
 		scratchFolder: "Carpeta temporal",
 		placeFolder: (name: string) => `Carpeta de ${name}`,
 		aScratchFolder: "una carpeta temporal",

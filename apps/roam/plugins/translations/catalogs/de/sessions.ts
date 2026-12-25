@@ -58,6 +58,7 @@ export const catalog = {
 		current: "Aktuell",
 		noMachine: "Hier ist kein Rechner online, auf dem du arbeiten darfst.",
 		browse: "Durchsuchen…",
+		parentFolder: "Übergeordneter Ordner",
 		scratchFolder: "Scratch-Ordner",
 		placeFolder: (name: string) => `Ordner von ${name}`,
 		aScratchFolder: "einem Scratch-Ordner",

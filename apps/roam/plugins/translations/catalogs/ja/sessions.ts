@@ -57,6 +57,7 @@ export const catalog = {
 		current: "現在",
 		noMachine: "ここで作業できるマシンはどれもオンラインではありません。",
 		browse: "参照…",
+		parentFolder: "親フォルダー",
 		scratchFolder: "作業用フォルダー",
 		placeFolder: (name: string) => `${name}のフォルダー`,
 		aScratchFolder: "作業用フォルダー",

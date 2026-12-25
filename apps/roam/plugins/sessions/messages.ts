@@ -63,6 +63,7 @@ export const messages = sessionsPlugin.messages({
 		current: "Current",
 		noMachine: "No machine you may work on here is online.",
 		browse: "Browse…",
+		parentFolder: "Parent folder",
 		// A scratch folder (`location-words.tsx`, `location-page.tsx`): a new empty folder made for each session.
 		scratchFolder: "Scratch folder",
 		/** The location page's group of a place's own folder, the way back to it. */

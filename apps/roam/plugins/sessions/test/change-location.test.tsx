@@ -11,8 +11,9 @@
 // (`Files.makeFolder`); a folder there that can't be listed keeps Use and its failure; the base folder a search runs
 // below and a relative path is read in (the folder it works in, the place's own, a start holder's `preset`, for a
 // subfolder of it; never a scratch folder), a chip after the machine's that Backspace takes away (the home then);
-// Browse… going into the current folder (its path typed; Tab on a folder is the browser test's,
-// `location-picker.test.ts`); a conversation's holder (kind `conversation`): offered only with Configure on the
+// Browse… listing the current folder, a press opening a subfolder, "Parent folder" going up even above Home and
+// "Use" picking the folder (Tab on a folder is the browser test's, `location-picker.test.ts`);
+// a conversation's holder (kind `conversation`): offered only with Configure on the
 // session's agent thing, a pick moving the conversation through `moveLocation`; the place's own folder (the nearest
 // session defaults' folder; a start holder's `preset`) offered first in a group of its own, a pick going back there,
 // none for a scratch folder a running session can't move into. Each holder sits in a command scope of its own, as a
@@ -122,13 +123,6 @@ async function foundFolder(...titles: string[]): Promise<void> {
 		assert.deepEqual(rows(), titles);
 		assert.ok(document.querySelector("[data-command-menu] [data-command-row][data-disabled]") === null);
 	});
-}
-
-/** One edit, so the first call is for this path, not a prefix of it. */
-async function paste(page: ComponentPage, path: string) {
-	await page.user.click(field());
-	await navigator.clipboard.writeText(path);
-	await page.user.keyboard("{Control>}v{/Control}");
 }
 
 /** The menu's field. */
@@ -282,8 +276,10 @@ describe("Change location… on the start screen", () => {
 		await waitFor(() =>
 			assert.deepEqual(chips(), ["page:Change location", "own:This device"], "This device's for null"),
 		);
-		await page.user.type(field(), "~/co");
-		await waitFor(() => assert.deepEqual(rows(), ["~/code", "Create ~/co"], "its folders, then the path's Create"));
+		await page.user.type(field(), "~/");
+		await waitFor(() => assert.deepEqual(rows().slice(0, 2), ["Use ~/", "Parent folder"]));
+		await page.user.keyboard("co");
+		await waitFor(() => assert.deepEqual(rows(), ["~/code", "Create ~/co"], "a partial name hides Parent folder"));
 		assert.deepEqual(asked(page, "complete").at(-1), { folder: home, prefix: "co" });
 		await page.user.clear(field());
 		await page.user.type(field(), "~/code");
@@ -408,18 +404,61 @@ describe("Change location… on the start screen", () => {
 		await waitFor(() => assert.deepEqual(rows(), [...found, "Create ~/big/x"]));
 	});
 
-	it("keeps Use and the listing's failure for a folder there that can't be listed", async () => {
+	it("goes up from a missing folder to Home and from Home to its parent without picking or creating", async () => {
+		const page = await opened();
+		page.render(<Start value={folderOn(box, remote)} />);
+		await openMenu(page, "Change location…");
+		await pick(page, "Change location…");
+		await page.user.type(field(), "~/missing/");
+		await foundFolder("Parent folder", "Create ~/missing/");
+		assert.equal(hint("Parent folder"), "~");
+		await pick(page, "Parent folder");
+		await waitFor(() => assert.deepEqual(rows().slice(0, 2), ["Use ~/", "Parent folder"]));
+		assert.equal(hint("Parent folder"), home, "box's home is a child of the test server's home");
+		await pick(page, "Parent folder");
+		await waitFor(() => assert.equal(rows()[0], `Use ${home}/`));
+		assert.deepEqual(asked(page, "complete").at(-1), { folder: home, prefix: "" });
+		assert.deepEqual(asked(page, "makeFolder"), []);
+		assert.deepEqual(picked, []);
+	});
+
+	it("hides Parent folder at a POSIX or Windows root", async () => {
+		const page = await opened();
+		page.render(<Start value={null} />);
+		await openMenu(page, "Change location…");
+		await pick(page, "Change location…");
+		for (const root of ["/", "C:\\"]) {
+			// Keep both roots independent of the test server's filesystem.
+			page.calls.refuse(Files, "complete", new Error("cannot list the root"));
+			page.calls.refuse(Files, "nearestFolder", new Error("cannot inspect the root"));
+			await page.user.type(field(), root);
+			await foundFolder(`Use ${root}`);
+			assert.deepEqual(asked(page, "complete").at(-1), { folder: root, prefix: "" });
+			await page.user.clear(field());
+		}
+	});
+
+	it("keeps Use, Parent folder and the failure when a folder can't be listed", async () => {
 		const page = await opened();
 		page.render(<Start value={null} />);
 		await openMenu(page, "Change location…");
 		await pick(page, "Change location…");
 		await homeFolder("locked/a");
 		page.calls.refuse(Files, "complete", new Error("the folder cannot be listed"));
-		await paste(page, "~/locked/a");
+		// One edit so the refusal applies to the whole path on every platform.
+		await page.user.click(field());
+		assert.ok(document.execCommand("insertText", false, "~/locked/a"));
 		await waitFor(() =>
 			assert.ok(document.querySelector("[data-command-menu] [data-error-line]") !== null, "the listing's failure"),
 		);
 		assert.deepEqual(rows(), ["Use ~/locked/a"]);
+		page.calls.refuse(Files, "complete", new Error("the folder cannot be listed"));
+		await page.user.keyboard("/");
+		await foundFolder("Use ~/locked/a/", "Parent folder");
+		assert.ok(document.querySelector("[data-command-menu] [data-error-line]") !== null, "the listing's failure");
+		assert.equal(hint("Parent folder"), "~/locked");
+		await pick(page, "Parent folder");
+		await foundFolder("Use ~/locked/", "Parent folder", "~/locked/a");
 	});
 
 	// Machines and Files read the same ticks. With Read alone the machine never reaches Folders,
@@ -648,7 +687,7 @@ describe("Change location… on the start screen", () => {
 		assert.deepEqual(asked(page, "complete").at(-1), { folder: appendedPath(remote, "proj")!, prefix: "c" });
 	});
 
-	it("lists the current folder's subfolders at Browse…, its path typed", async () => {
+	it("lists the current folder's subfolders at Browse…, its path typed; a press drills in, Use picks", async () => {
 		const page = await opened("recent");
 		await homeFolder("box/recent/code");
 		page.render(<Start value={folderOn(box, appendedPath(remote, "recent")!)} />);
@@ -657,9 +696,20 @@ describe("Change location… on the start screen", () => {
 		await pick(page, "Browse…");
 		await waitFor(() => assert.equal(field().value, "~/recent/", "the folder shown's subfolders"));
 		assert.ok(document.querySelector("[data-command-menu]") !== null, "the menu stays open");
-		await waitFor(() => assert.deepEqual(rows(), ["Use ~/recent/", "~/recent/code"]));
+		await foundFolder("Use ~/recent/", "Parent folder", "~/recent/code");
+		assert.equal(hint("Parent folder"), "~");
 		assert.deepEqual(asked(page, "complete").at(-1), { folder: appendedPath(remote, "recent")!, prefix: "" });
+		assert.ok(
+			document.querySelector('[data-command-row="Use ~/recent/"][data-command-continue]') === null,
+			"Use has no continue while its subfolders are listed",
+		);
 		await pick(page, "~/recent/code");
+		await waitFor(() => assert.equal(field().value, "~/recent/code/", "a press on a browsed subfolder drills in"));
+		assert.ok(document.querySelector("[data-command-menu]") !== null, "the menu stays open");
+		await foundFolder("Use ~/recent/code/", "Parent folder");
+		assert.equal(hint("Parent folder"), "~/recent");
+		assert.deepEqual(picked, []);
+		await pick(page, "Use ~/recent/code/");
 		await waitFor(menuClosed);
 		await waitFor(() => assert.deepEqual(picked, [folderOn(box, appendedPath(remote, "recent/code")!)]));
 	});

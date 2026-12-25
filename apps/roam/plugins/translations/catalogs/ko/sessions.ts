@@ -56,6 +56,7 @@ export const catalog = {
 		current: "현재",
 		noMachine: "여기서 작업할 수 있는 머신 중 온라인인 머신이 없습니다.",
 		browse: "찾아보기…",
+		parentFolder: "상위 폴더",
 		scratchFolder: "임시 폴더",
 		placeFolder: (name: string) => `${name}의 폴더`,
 		aScratchFolder: "임시 폴더",

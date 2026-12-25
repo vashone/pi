@@ -8,12 +8,14 @@
 //   Browse… (the current folder's subfolders, as a path typed), then the other machines;
 // - words: the recent folders, Home and the machine's folders below the base folder matching them (`Files.search`,
 //   folders alone), then the machines matching them;
-// - a path (`~/…`, a full one, one holding a separator: `location-query.ts`): "Use <path>", then the subfolders of the
-//   folder it names starting with the name after its last separator (`Files.complete`). For a person with Use on the
-//   machine (`Files.access`) the machine says beside the listing what of the path isn't there (`Files.nearestFolder`:
-//   it alone knows how it spells a name, `Code` for `code`, and where `..` and links lead); a path not there gets
-//   "Create <path>" instead, after those subfolders, its hint how many folders it makes where that is more than one
-//   (a typo above the last name): its pick makes them (`makeFolder`), then applies it.
+// - a path (`~/…`, a full one, one holding a separator: `location-query.ts`) lists subfolders (`Files.complete`).
+//   When browsing (`~`, `~/`, `~/code/`), "Use <path>" picks the current folder, "Parent folder" goes up one level
+//   and a press on a subfolder opens it. The way up stays available for a missing or unreadable folder and ends at
+//   the filesystem root. A partial name (`~/co`) hides "Parent folder" and narrows the listing. A press then picks a
+//   match while Tab opens its subfolders. For a person with Use on the machine (`Files.access`), `Files.nearestFolder`
+//   checks which folders are missing. Only the machine knows how it spells a name (`Code` for `code`) and where `..`
+//   and links lead. A missing path gets "Create <path>" after the matches, with a count if more than one folder is
+//   missing. A pick makes the folders (`makeFolder`) and applies the new path.
 // The base folder is where the location works on the machine shown: its own folder (a worktree, a folder picked at
 // Global), unless that is a scratch folder (below the machine's scratch root, `Files`' `home`) or lies below the
 // place's own folder (the preset's, a project's: a subfolder picked there keeps the project's folder the base), else
@@ -21,17 +23,18 @@
 // home. A search runs below it, a relative path is read in it, and the folders below it are said by their path there
 // (`apps/roam`), a path typed from `~` or in full by its home's or full words: in a repository the person points the
 // session at its subfolders, and a search of the whole home, cut by its bounds, would miss them.
-// A pick changes the location and closes the menu; Tab on a folder (or a press on Browse… or a machine) goes on into it
-// instead: its path typed with a separator after it, listing its subfolders. A path a person typed or a search found
-// is placed by the machine first (`Files.folder`: a location stores the machine's spelling; one missing or no folder is
-// refused there, shown as the pick's failure; `Files.makeFolder` places the folder it made). A search runs after a
-// pause in typing; a changed query cancels the one out, whose answer is dropped.
+// A pick changes the location and closes the menu. Tab on a folder puts its path in the field with a separator after
+// it, listing its subfolders. Browse… does this for the current folder. The machine places a typed or found path first
+// (`Files.folder`), so the location stores its spelling. A missing path or a file fails the pick. `Files.makeFolder`
+// places the folder it made. A search runs after a pause in typing. A changed query cancels the previous search and
+// drops its answer.
 
 import {
 	appendedPath,
 	type Context,
 	type FolderPath,
 	lastName,
+	parentPath,
 	pathBelow,
 	type WorkspaceId,
 	withAbortSignal,
@@ -42,6 +45,7 @@ import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { rankLabel } from "@earendil-works/pi-roam/v1/mentions";
 import {
 	AddIcon,
+	ArrowUpwardIcon,
 	CheckIcon,
 	type CommandResult,
 	ComputerIcon,
@@ -381,13 +385,16 @@ function Folders({
 		);
 	if (shown.path !== undefined) {
 		const { path, query: typed } = shown;
+		const browsing = shown.prefix === "";
+		const above = browsing ? parentPath(path) : undefined;
+		const parent = above !== undefined && above !== path ? above : undefined;
 		const folders = (found?.kind === "found" ? found.folders : NO_PATHS).map((folder) => (
 			<CommandItem
 				disabled={stale}
 				icon={icon(folder, FolderIcon)}
 				key={folder}
 				onContinue={goInto(folder)}
-				onPick={use(folder)}
+				onPick={browsing ? undefined : use(folder)}
 				title={said(folder)}
 			/>
 		));
@@ -401,9 +408,19 @@ function Folders({
 						disabled={stale}
 						icon={icon(path, FolderIcon)}
 						key={path}
-						onContinue={goInto(path)}
+						onContinue={browsing ? undefined : goInto(path)}
 						onPick={use(path)}
 						title={t("usePath", typed)}
+					/>
+				) : null}
+				{found !== undefined && parent !== undefined ? (
+					<CommandItem
+						disabled={stale}
+						hint={said(parent)}
+						icon={ArrowUpwardIcon}
+						key={`parent:${parent}`}
+						onContinue={goInto(parent)}
+						title={t("parentFolder")}
 					/>
 				) : null}
 				{folders}

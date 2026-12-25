@@ -55,6 +55,7 @@ export const catalog = {
 		current: "目前",
 		noMachine: "這裡沒有您可使用的線上機器。",
 		browse: "瀏覽…",
+		parentFolder: "上層資料夾",
 		scratchFolder: "暫存資料夾",
 		placeFolder: (name: string) => `${beforeHan(name)}的資料夾`,
 		aScratchFolder: "暫存資料夾",

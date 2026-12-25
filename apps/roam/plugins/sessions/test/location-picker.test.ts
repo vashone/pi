@@ -13,7 +13,8 @@
 // (it opened on that page); a recent folder below the base shows by its relative path and picks at
 // a press, and so does Scratch folder ("a scratch folder"); the project's own folder, offered first in a group of its
 // own, picks it back ("Change folder" again); on a phone Back closes the menu, the address kept. Screenshots of each
-// state go to `SHOTS`. A desktop search keeps its rows in place but inert until the next search answers.
+// state go to `SHOTS`. A click or tap opens a subfolder, "Parent folder" goes up one level and "Use" picks the folder.
+// A desktop search keeps its rows in place but inert until the next search answers.
 // Skipped without `PI_ROAM_BROWSER_TESTS=1` and `CHROMIUM_BIN`.
 
 import assert from "node:assert/strict";
@@ -38,6 +39,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import {
+	commandRow,
 	gatedFrames,
 	gateFrames,
 	type HistoryMove,
@@ -271,7 +273,7 @@ describe("the folder picker", { skip: BROWSER_SKIP }, () => {
 				await press(browser, TAB);
 				await is(page, QUERY, "~/code/");
 				await browser.wait(OPEN);
-				await is(page, ROWS, "Use ~/code/|~/code/pi|~/code/webshop");
+				await is(page, ROWS, "Use ~/code/|Parent folder|~/code/pi|~/code/webshop");
 				await browser.screenshot(join(SHOTS, `location-${name}-4-path.png`));
 				seen = await moved(page, seen, [], "typing and going on move nothing");
 				await is(page, HIGHLIGHTED, "Use ~/code/");
@@ -290,7 +292,7 @@ describe("the folder picker", { skip: BROWSER_SKIP }, () => {
 				await browser.settled('[data-command-row="Browse…"]');
 				await browser.click('[data-command-row="Browse…"]');
 				await is(page, QUERY, "~/code/");
-				await is(page, ROWS, "Use ~/code/|~/code/pi|~/code/webshop");
+				await is(page, ROWS, "Use ~/code/|Parent folder|~/code/pi|~/code/webshop");
 				for (let at = 0; at < "~/code/".length; at++) await press(browser, BACKSPACE);
 				await is(page, QUERY, "");
 				await press(browser, BACKSPACE);
@@ -328,6 +330,39 @@ describe("the folder picker", { skip: BROWSER_SKIP }, () => {
 				await browser.wait(CLOSED);
 				await textOf(page, CHANGE);
 				assert.equal(await browser.evaluate<boolean>(`${PILL_TEXT} === undefined`), true, "no pill");
+			});
+		});
+
+		it(`opens subfolders and Parent folder with a ${viewport.phone ? "tap" : "click"} and picks with Use (${look})`, async () => {
+			await picking(viewport, scheme, async (page) => {
+				const { browser } = page;
+				const choose = async (selector: string) => {
+					await browser.settled(selector);
+					if (!viewport.phone) return browser.click(selector);
+					const { x, y, width, height } = await browser.box(selector);
+					const point = { x: x + width / 2, y: y + height / 2 };
+					await browser.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+					await browser.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+				};
+				const leaf = join(page.server.home, "notes", "sub", "leaf");
+				await mkdir(leaf, { recursive: true });
+				await choose(CHANGE);
+				await browser.settled("[data-command-menu]");
+				await choose(commandRow("Browse…"));
+				await is(page, QUERY, "~/notes/");
+				await choose(commandRow("~/notes/sub"));
+				await is(page, QUERY, "~/notes/sub/");
+				await choose(commandRow("~/notes/sub/leaf"));
+				await is(page, QUERY, "~/notes/sub/leaf/");
+				await is(page, ROWS, "Use ~/notes/sub/leaf/|Parent folder");
+				await choose(commandRow("Parent folder"));
+				await is(page, QUERY, "~/notes/sub/");
+				await is(page, ROWS, "Use ~/notes/sub/|Parent folder|~/notes/sub/leaf");
+				await choose(commandRow("~/notes/sub/leaf"));
+				await choose(commandRow("Use ~/notes/sub/leaf/"));
+				await browser.wait(CLOSED);
+				await is(page, PILL_TEXT, "~/notes/sub/leaf");
+				await describedAs(page, leaf);
 			});
 		});
 	}
